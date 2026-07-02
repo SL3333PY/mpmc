@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from ipaddress import IPv6Address, IPv6Network
 from pathlib import Path
 from typing import Dict, Optional, Sequence
+from datetime import datetime
 
 import paramiko
 from flask import Flask, request, jsonify
@@ -50,11 +51,11 @@ class SSHConnection:
 
 
 class SSHManager:
-    def __init__(self, file_folder: str = "/home/user/mpmc_implementation/mininet"):
+    def __init__(self, file_folder: str = "/home/canlab/mpmc/mininet"):
         self._conns: Dict[str, ConnectionInfo] = {}
         self._default_nic: Dict[str, str] = {}
         self.file_folder = Path(file_folder)
-        self.root_folder = Path("/home/user/mpmc_implementation")
+        self.root_folder = Path("/home/canlab/mpmc")
 
     def add_host(
         self,
@@ -202,6 +203,20 @@ class SSHManager:
         args = [f"--src_ip {src_ip}", f"--dst_ip {dst_ip}", f"--fl_number_start {start}", "--daemon"]
         return self._script_cmd(script, args, background=True)
 
+    # def iperf_server_multicast(
+    #     self,
+    #     host: str,
+    #     mgrp: str = "ff38::1",
+    #     port: int = 6001,
+    #     duration: int = 10,
+    #     log_dir: str = "simulation_result/raw_data"
+    # ) -> str:
+    #     log_path = self.root_folder / log_dir / f"iperf_{mgrp.replace(':', '_')}_{host}_{port}.log"
+    #     cmd = f"iperf -s -u -e -V -B {mgrp} -p {port} -i 1"
+    #     return f"setsid timeout {duration} {cmd} > {log_path} 2>&1 &"
+
+
+
     def iperf_server_multicast(
         self,
         host: str,
@@ -210,7 +225,10 @@ class SSHManager:
         duration: int = 10,
         log_dir: str = "simulation_result/raw_data"
     ) -> str:
-        log_path = self.root_folder / log_dir / f"iperf_{mgrp.replace(':', '_')}_{host}_{port}.log"
+        ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+        log_name = f"iperf_{mgrp.replace(':', '_')}_{host}_{port}_{ts}.log"
+        log_path = self.root_folder / log_dir / log_name
+
         cmd = f"iperf -s -u -e -V -B {mgrp} -p {port} -i 1"
         return f"setsid timeout {duration} {cmd} > {log_path} 2>&1 &"
 

@@ -98,6 +98,11 @@ class RyuFlowMonitor(QWidget):
         self.set_host_switch_button.clicked.connect(lambda: self.client.set_host_and_switch(self.record_result_text))
         self.start_send_packet_button.clicked.connect(lambda: self.client.send_packet(self.record_result_text))
 
+
+        self.reroute_timer = QTimer(self)
+        self.reroute_timer.timeout.connect(lambda: self.client.fetch_reroute_result(self.result_text))
+        self.reroute_timer.start(1000)
+
         # self.run_all_button.clicked.connect(self.client.run_all_steps)
         # self.clear_output_button.clicked.connect(self.client.clear_all_texts)
 

@@ -3,13 +3,14 @@ from mininet.log import setLogLevel
 from mininet.net import Mininet
 from mininet.topo import Topo
 from mininet.node import RemoteController, OVSSwitch
-from mininet.link import TCLink
+from mininet.link import TCLink,Intf
 from ssh_connect import sshd
 import json
 import argparse
 import os
+import subprocess
 
-file_folder = "/home/user/mpmc_implementation/mininet"
+file_folder = "/home/canlab/mpmc/mininet"
 
 class TopologyMaker(Topo):
     def __init__(self, topology_data):
@@ -149,6 +150,109 @@ def del_log_file():
             print(f"❌ 無法刪除 {file_path}: {e}")
 
 
+
+
+# def attach_phys_ports(net, topology_data):
+#     """
+#     Attach real NICs to OVS switches after net.start()
+#     topology_data["phys_ports"] example:
+#       [{"switch":"s3","iface":"enp1s0f0"}, {"switch":"s4","iface":"enp1s0f1"}]
+#     """
+#     phys_ports = topology_data.get("phys_ports", [])
+#     if not phys_ports:
+#         return
+
+#     for p in phys_ports:
+#         sw_name = p["switch"]
+#         iface = p["iface"]
+
+#         if sw_name not in net:
+#             print(f"❌ phys_ports: switch {sw_name} not found in net")
+#             continue
+
+#         # 安全起見：先把介面抽乾淨（避免有 IP / 路由 / 被 NM 管）
+#         # ⚠️ 不要用到你正在遠端連線的那張 NIC
+#         os.system(f"sudo ip link set {iface} down")
+#         os.system(f"sudo ip addr flush dev {iface}")
+#         os.system(f"sudo ip link set {iface} up")
+
+#         sw = net[sw_name]
+#         print(f"✅ Attach physical iface {iface} -> {sw_name}")
+#         Intf(iface, node=sw)
+
+#         # optional: 關掉 offload，避免一些統計/行為怪異（可先留著）
+#         os.system(f"sudo ethtool -K {iface} tso off gso off gro off lro off 2>/dev/null")
+
+
+def sh(cmd: str) -> str:
+    """Run shell command and return stdout (raise on error)."""
+    return subprocess.check_output(cmd, shell=True, text=True, stderr=subprocess.STDOUT)
+
+def attach_phys_ports_by_ovs(net, topology_data):
+    """
+    topology_data["phys_ports"] example:
+      [{"switch":"s1","iface":"enp1s0f0"}, {"switch":"s2","iface":"enp1s0f1"}]
+    """
+    phys_ports = topology_data.get("phys_ports", [])
+    if not phys_ports:
+        print("No phys_ports in topology_data; skip attaching physical NICs.")
+        return
+
+    for p in phys_ports:
+        sw_name = p["switch"]
+        iface = p["iface"]
+
+        if sw_name not in net:
+            print(f"❌ phys_ports: switch {sw_name} not found in Mininet net")
+            continue
+
+        # Mininet 的 OVS bridge 名通常就是 switch 名（s1/s2/..）
+        bridge = sw_name
+
+        try:
+            # 0) 確認介面存在
+            sh(f"ip link show {iface} >/dev/null 2>&1 && echo OK")
+        except Exception as e:
+            print(f"❌ iface {iface} not found. Error: {e}")
+            continue
+
+        try:
+            # 1) 抽乾淨：避免有 IP/route 干擾（你手動成功通常也要這步）
+            print(f"[*] Prepare iface {iface}")
+            sh(f"sudo ip link set {iface} down || true")
+            sh(f"sudo ip addr flush dev {iface} || true")
+            sh(f"sudo ip link set {iface} up || true")
+
+            # 2) 如果已經在某個 OVS bridge 上，先移除（避免重複 add-port 報錯）
+            # ovs-vsctl port-to-br <port> 會回傳它所在的 bridge，沒有就報錯
+            try:
+                old_br = sh(f"sudo ovs-vsctl port-to-br {iface}").strip()
+                if old_br:
+                    print(f"[*] {iface} is already on bridge {old_br}, removing first")
+                    sh(f"sudo ovs-vsctl --if-exists del-port {old_br} {iface}")
+            except Exception:
+                pass  # not attached to any bridge
+
+            # 3) 加到指定 bridge
+            print(f"[+] ovs-vsctl add-port {bridge} {iface}")
+            sh(f"sudo ovs-vsctl add-port {bridge} {iface}")
+
+            # 4) optional：關 offload（有時候不關會讓一些統計/行為怪）
+            sh(f"sudo ethtool -K {iface} tso off gso off gro off lro off 2>/dev/null || true")
+
+            # 5) 驗證
+            ports = sh(f"sudo ovs-vsctl list-ports {bridge}").split()
+            if iface in ports:
+                print(f"✅ Attached {iface} to {bridge}")
+            else:
+                print(f"❌ Attach seems failed: {iface} not in list-ports {bridge}")
+                print(sh(f"sudo ovs-vsctl show"))
+
+        except subprocess.CalledProcessError as e:
+            print(f"❌ Failed attaching {iface} to {bridge}")
+            print("Command output:\n", e.output)
+
+
 def run_mininet(topology_name):
     """ 啟動 Mininet 並讀取指定的拓撲 """
     setLogLevel('info')
@@ -169,9 +273,35 @@ def run_mininet(topology_name):
 
     topo = TopologyMaker(topology_data)
     net = Mininet(topo=topo, controller=RemoteController, switch=OVSSwitch, link=TCLink)
+
+
+
+    # for node_conf in topology_data['nodes']:
+    #     if 'physical_intf' in node_conf:
+    #         p_intf = node_conf['physical_intf']  # 例如 "eth1"
+    #         node_name = node_conf['name']        # 例如 "s3"
+            
+    #         print(f"🔗 Attaching physical interface {p_intf} to node {node_name}")
+            
+    #         # 取得 Mininet 中的節點物件
+    #         mn_node = net.get(node_name)
+            
+    #         # 使用 Intf 將實體網卡掛載到該節點
+    #         # 對於 Switch (OVSSwitch)，這會將實體網卡加入 OVS Bridge
+    #         Intf(p_intf, node=mn_node)
+
+
+
     ssh = sshd()
     root = ssh.buildRootNode(net, switch=net['s1'], ip='2001:db8::100/64')
     net.start()
+
+    # ✅ 把實體 NIC 掛到指定 switch（必須在 net.start() 後）
+    #attach_phys_ports(net, topology_data)
+    attach_phys_ports_by_ovs(net, topology_data)
+
+
+
     ssh.addRuleRootNode(root, routes = ['2001:db8::/64'])
 
     # 設定 IPv6 地址

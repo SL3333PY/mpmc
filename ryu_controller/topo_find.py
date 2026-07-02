@@ -79,6 +79,18 @@ class TopoFind(app_manager.RyuApp):
 
         ofproto = datapath.ofproto
         parser = datapath.ofproto_parser
+
+        # pause frame 專用 rule
+        pause_match = parser.OFPMatch(
+        eth_dst="01:80:c2:00:00:01",
+        eth_type=0x8808
+        )
+        pause_actions = [
+            parser.OFPActionOutput(ofproto.OFPP_CONTROLLER,
+                                ofproto.OFPCML_NO_BUFFER)
+        ]
+        self.add_flow(datapath, 100, pause_match, pause_actions)
+
         match = parser.OFPMatch()
         actions = [parser.OFPActionOutput(ofproto.OFPP_CONTROLLER,
                                           ofproto.OFPCML_NO_BUFFER)]
@@ -121,6 +133,12 @@ class TopoFind(app_manager.RyuApp):
         1. 檢查此封包要做甚麼
         2. 若是正常轉發的封包，根據 Unicast 或是 Multicast 來轉發
         """
+        
+        
+        DEBUG_DIR = "simulation_result/debug"
+        os.makedirs(DEBUG_DIR, exist_ok=True)
+        pause_PATH = os.path.join(DEBUG_DIR, "pause.txt")
+        
         msg = ev.msg
         datapath = msg.datapath
         ofproto = datapath.ofproto
@@ -130,6 +148,19 @@ class TopoFind(app_manager.RyuApp):
         pkt = packet.Packet(msg.data)
         eth = pkt.get_protocol(ethernet.ethernet)
 
+        
+        #if it's pause frame
+        if eth.dst.lower() == "01:80:c2:00:00:01" and eth.ethertype == 0x8808:
+            # with open(pause_PATH, "a", encoding="utf-8") as f:
+            #     f.write(f"YES\n")
+            self.logger.info(
+            f"[pause-mac] dpid={datapath.id}, in_port={in_port}, "
+            f"src={eth.src}, dst={eth.dst}, ethertype=0x{eth.ethertype:04x}"
+            )
+            self.handle_pause_event(datapath, in_port, pkt, msg)
+            return
+        
+        
         if eth.ethertype == ether_types.ETH_TYPE_LLDP:
             self._lldp_packet_in_handler(ev)
             return
@@ -150,33 +181,49 @@ class TopoFind(app_manager.RyuApp):
         
         src_ipv6 = ipv6_pkt.src
         dst_ipv6 = ipv6_pkt.dst
+
+        if src_ipv6 in ("::1", "::") or dst_ipv6 in ("::1", "::"):
+            # self.logger.info(
+            #     f"[packet_in] skip special IPv6 packet: src={src_ipv6}, dst={dst_ipv6}"
+            # )
+            return
+        
+        if src_ipv6.startswith("fe80:") or dst_ipv6.startswith("fe80:"):
+            # self.logger.info(
+            #     f"[packet_in] skip link-local IPv6 packet: src={src_ipv6}, dst={dst_ipv6}"
+            # )
+            return
+
+        
         
         if dst_ipv6 == "ff02::fb":
             # self.logger.info(f"收到 mDNS 封包: SRC={src_ipv6}, DST={dst_ipv6}")
             return
         
         if dst_ipv6.startswith("ff"):
-            self.logger.info(f"收到多播封包: SRC={src_ipv6}, DST={dst_ipv6}")
+            if not dst_ipv6.startswith("ff38"):
+                self.logger.info(f"收到其他多播封包: SRC={src_ipv6}, DST={dst_ipv6}")
+            # self.logger.info(f"收到多播封包: SRC={src_ipv6}, DST={dst_ipv6}")
             # TODO
             # 當遇到其他的 多播封包， (我們自己的多播封包，開頭是 ff38)
             # 需要對其找出多播路徑，然後告知其如何行動
             
-            dsts = self.topo.get_hostName_from_ip(dst_ipv6)
-            src = self.topo.get_hostName_from_ip(src_ipv6)[0] 
+            # dsts = self.topo.get_hostName_from_ip(dst_ipv6)
+            # src = self.topo.get_hostName_from_ip(src_ipv6)[0] 
 
-            if dsts is None:
-                self.logger.info(f"多播封包: DST={dst_ipv6}, 未紀錄到 host 資訊裡面")
-                return
+            # if dsts is None:
+            #     self.logger.info(f"多播封包: DST={dst_ipv6}, 未紀錄到 host 資訊裡面")
+            #     return
 
-            dsts = [node for node in dsts if node != src]
+            # dsts = [node for node in dsts if node != src]
 
-            self.logger.info(f"**收到多播封包: SRC:{src}, DST:{dsts}")
+            # self.logger.info(f"**收到多播封包: SRC:{src}, DST:{dsts}")
 
-            outports = self.write_multicast_to_switch(src, dsts, src_ipv6, dst_ipv6, datapath.id)
-            for outport in outports:
-                if outport == in_port:
-                    continue
-                self.send_pkt_msg(datapath=datapath, port=outport, data=msg.data)
+            # outports = self.write_multicast_to_switch(src, dsts, src_ipv6, dst_ipv6, datapath.id)
+            # for outport in outports:
+            #     if outport == in_port:
+            #         continue
+            #     self.send_pkt_msg(datapath=datapath, port=outport, data=msg.data)
             
             return
 
@@ -198,6 +245,10 @@ class TopoFind(app_manager.RyuApp):
 
         self.send_pkt_msg(datapath=datapath, port=port_u, data=msg.data)
 
+    def handle_pause_event(datapath, in_port, pkt, msg):
+        raise NotImplementedError
+    
+    
     def _lldp_packet_in_handler(self, ev):
         """ 
         處理 LLDP 封包，並將 LLDP 的發送端與接收端當成一個 Topology Link
@@ -228,7 +279,7 @@ class TopoFind(app_manager.RyuApp):
         msg = ev.msg
         dp=msg.datapath
         in_port=msg.match['in_port']
-
+        #print("Get icmpv6 packet")
         try:
             data = Icmpv6Packet.icmpv6_parse(msg)
         except Icmpv6Packet.Icmpv6UnknownFormat as e:
@@ -260,6 +311,7 @@ class TopoFind(app_manager.RyuApp):
         if (self.topo.contain_IP(data['target_ip']) 
             and data['target_ip'].startswith('ff') is False):
             # reply dad msg
+            # 如果 DAD 要使用的目標 IP (target_ip) 已經有人用了，而且不是廣播位址，那就 DAD 失敗 → 應該回覆 NA 封包，但這裡只是寫了註解，尚未實作。
             return
         
         print(f'*===== This is in switch {dp.id} =====')
@@ -285,6 +337,7 @@ class TopoFind(app_manager.RyuApp):
 
     def send_ndp_na_out(self, datapath, port, data):
         
+        #如果找不到這個 IP 的 MAC，就無法送 NA 封包（代表對方不存在）。
         src_mac = self.topo.get_host_mac(host_ip=data['target_ip'])
         if src_mac is None:
             print(f"target mac {data['target_ip']} is not find")
@@ -326,19 +379,49 @@ class TopoFind(app_manager.RyuApp):
         self.add_link_to_database(data['src_mac'], dp.id, 0, in_port)
         self.add_link_to_database(dp.id, data['src_mac'], in_port, 0)
     
-    def add_flow(self, datapath, priority, match, actions, buffer_id=None):
-        ofproto = datapath.ofproto
-        parser = datapath.ofproto_parser
+    # def add_flow(self, datapath, priority, match, actions, buffer_id=None):
+    #     ofproto = datapath.ofproto
+    #     parser = datapath.ofproto_parser
 
-        inst = [parser.OFPInstructionActions(ofproto.OFPIT_APPLY_ACTIONS,
-                                             actions)]
+    #     inst = [parser.OFPInstructionActions(ofproto.OFPIT_APPLY_ACTIONS,
+    #                                          actions)]
+    #     if buffer_id:
+    #         mod = parser.OFPFlowMod(datapath=datapath, buffer_id=buffer_id,
+    #                                 priority=priority, match=match,
+    #                                 instructions=inst)
+    #     else:
+    #         mod = parser.OFPFlowMod(datapath=datapath, priority=priority,
+    #                                 match=match, instructions=inst)
+    #     datapath.send_msg(mod)
+
+    def add_flow(self, datapath, priority, match, actions, buffer_id=None,
+             table_id=0, cookie=0x1000):
+        parser = datapath.ofproto_parser
+        ofproto = datapath.ofproto
+
+        inst = [parser.OFPInstructionActions(
+            ofproto.OFPIT_APPLY_ACTIONS, actions)]
+
         if buffer_id:
-            mod = parser.OFPFlowMod(datapath=datapath, buffer_id=buffer_id,
-                                    priority=priority, match=match,
-                                    instructions=inst)
+            mod = parser.OFPFlowMod(
+                datapath=datapath,
+                buffer_id=buffer_id,
+                priority=priority,
+                match=match,
+                instructions=inst,
+                table_id=table_id,
+                cookie=cookie
+            )
         else:
-            mod = parser.OFPFlowMod(datapath=datapath, priority=priority,
-                                    match=match, instructions=inst)
+            mod = parser.OFPFlowMod(
+                datapath=datapath,
+                priority=priority,
+                match=match,
+                instructions=inst,
+                table_id=table_id,
+                cookie=cookie
+            )
+
         datapath.send_msg(mod)
     
     def delete_flow(self, datapath):
@@ -372,6 +455,10 @@ class TopoFind(app_manager.RyuApp):
         datapath.send_msg(out)
 
     def add_link_to_database(self, u, v, u_port_no, v_port_no):
+        
+        # DEBUG_DIR = "simulation_result/debug"
+        # os.makedirs(DEBUG_DIR, exist_ok=True)
+        # link_runtime_state_PATH = os.path.join(DEBUG_DIR, "link_runtime_state.txt")
         self.topo.set_link(u, v, u_port_no, v_port_no)
         # 只有 host 會使用 mac，需要自己換成好用的單位
         # switch 則使用 dpip，故只要是 mac addr，都會是 host
@@ -390,6 +477,20 @@ class TopoFind(app_manager.RyuApp):
             bw = self.get_switch_port_bandwidth(v, v_port_no)
 
         self.topo.set_link_bandwidth(u, v, bw)
+        # self.topo.set_link_runtime_state(u, v, bw)
+        st = self.topo.get_link_runtime_state(u, v)
+
+        if st is None or st.get("raw_capacity") is None or bw == "None":
+            self.topo.set_link_runtime_state(u, v, bw)
+        else:
+            self.topo.update_link_runtime_capacity(u, v, bw)
+
+        # with open(link_runtime_state_PATH, "a", encoding="utf-8") as f:
+        #     f.write(
+        #         f"[source] = {u}, [dest] = {v},  [bw] = {bw}\n"
+        #     )
+        self.topo.set_port_to_link(u, u_port_no, u, v)
+        self.topo.set_port_to_link(v, v_port_no, v, u)
     
     def del_link_to_database(self, u, v=None):
         if self.topo.is_mac(u):

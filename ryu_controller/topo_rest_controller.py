@@ -15,6 +15,12 @@ class TopologyRestController(ControllerBase):
         self.controller = data['controller']
         self.group_db = data['multiGroup_data']
 
+    
+    @route('server', '/reroute_result', methods=['GET'])
+    def get_reroute_result(self, req, **kwargs):
+        body = json.dumps(self.controller.latest_reroute_result, indent=4, ensure_ascii=False)
+        return Response(content_type='application/json; charset=UTF-8', body=body)
+    
     @route('topology', '/topology', methods=['GET'])
     def get_topology(self, req, **kwargs):
         """ 取得存在 database 裡面的 topology 資料 """
@@ -69,9 +75,16 @@ class TopologyRestController(ControllerBase):
             print(f"Setting configuration to hosts and switches")
             print(f"commodity name: {commodities_name}")
 
-            self.controller.setting_commodity_ip_to_host(commodities_name)
+            # self.controller.setting_commodity_ip_to_host(commodities_name)
             
-            self.controller.apply_instruction_to_switch(commodities_name)
+            # self.controller.apply_instruction_to_switch(commodities_name)
+
+            if getattr(self.controller, "eval_mode", "mine") == "ecmp":
+                self.controller.setting_unicast_ip_to_host(commodities_name)
+                self.controller.apply_ecmp_instruction_to_switch(commodities_name)
+            else:
+                self.controller.setting_commodity_ip_to_host(commodities_name)
+                self.controller.apply_instruction_to_switch(commodities_name)
 
         except Exception as e:
             import traceback
@@ -90,7 +103,11 @@ class TopologyRestController(ControllerBase):
 
             print(f"Start sending packet ......")
             # self.controller.ask_host_to_send_packets(commodities_name)
-            self.controller.ask_host_to_send_packet_by_one_iperf(commodities_name)
+            # self.controller.ask_host_to_send_packet_by_one_iperf(commodities_name)
+            if getattr(self.controller, "eval_mode", "mine") == "ecmp":
+                self.controller.ask_host_to_send_ecmp_unicast_iperf(commodities_name)
+            else:
+                self.controller.ask_host_to_send_packet_by_one_iperf(commodities_name)
 
         except Exception as e:
             import traceback
@@ -114,7 +131,7 @@ class TopologyRestController(ControllerBase):
             print(f"commodities: {commodities}")
 
             name_list = self.controller.assign_commodities_to_db(commodities)
-            self.controller.setting_commodity_ip_to_host(name_list)
+            #self.controller.setting_commodity_ip_to_host(name_list)
             self.controller.apply_instruction_to_switch(name_list)
             self.controller.ask_host_to_send_packets(name_list)
 

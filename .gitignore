@@ -8,3 +8,16 @@ external/
 .vscode/
 
 download/
+
+raw_data/
+
+temp_*
+
+simulation_result/
+mininet/log/*
+!mininet/log/.gitkeep
+
+__pycache__/
+*.pyc
+
+test/

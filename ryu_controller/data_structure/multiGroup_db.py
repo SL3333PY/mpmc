@@ -126,6 +126,21 @@ class Commodity:
         self.commodity_group_lists = []
         self.group_counter = 1
         self.commodity_dport = 0
+
+
+
+
+    def get_total_current_bandwidth(self):
+        return sum(g.current_bandwidth for g in self.commodity_group_lists)
+
+    def refresh_ratios(self):
+        total = self.get_total_current_bandwidth()
+        if total <= 0:
+            return
+        for g in self.commodity_group_lists:
+            g.initial_ratio = g.initial_bandwidth / sum(x.initial_bandwidth for x in self.commodity_group_lists)
+            g.current_ratio = g.current_bandwidth / total
+
     
     def set_commodity_data(self, ipv6_address, src, dsts, paths, bw):
         global dport_num
@@ -238,6 +253,27 @@ class _group:
         self.sport = sport
         self.dport = dport
         self.set_bandwidth(path)
+
+
+
+        self.link_list = list(path.keys()) if path else []
+        self.initial_bandwidth = self._calc_bandwidth(path)
+        self.current_bandwidth = self.initial_bandwidth
+        self.initial_ratio = 0.0
+        self.current_ratio = 0.0
+        self.is_congested = False
+        self.last_pause_ts = 0
+
+
+    def _calc_bandwidth(self, path):
+        if not path:
+            return 0
+        for _, bw in path.items():
+            return bw
+        return 0
+
+
+
     
     def set_ipv6(self, ipv6):
         self.group_ipv6_address = ipv6

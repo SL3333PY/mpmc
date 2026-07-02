@@ -21,5 +21,6 @@ if __name__ == "__main__":
     parser.add_argument("--weights", required=True, help="Comma-separated tree weights, e.g. 2,3,5")
 
     args = parser.parse_args()
-    weights_list = [int(w) for w in args.weights.split(",")]
+    # weights_list = [int(w) for w in args.weights.split(",")]
+    weights_list = [float(w) for w in args.weights.split(",")]
     update(args.ip, args.dport, weights_list)

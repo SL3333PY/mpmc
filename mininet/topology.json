@@ -128,6 +128,60 @@
                 {"link": "s4-s6", "bw": 20}
             ]
         },
+        "spine_leaf_topology_v1": {
+            "name": "Spine-Leaf Topology_v1",
+            "nodes": [
+                {"name": "h1", "ipv6": "2001:db8::1"},
+                {"name": "h2", "ipv6": "2001:db8::2"},
+                {"name": "h3", "ipv6": "2001:db8::3"},
+                {"name": "h4", "ipv6": "2001:db8::4"},
+                {"name": "h5", "ipv6": "2001:db8::5"},
+                {"name": "h6", "ipv6": "2001:db8::6"},
+                {"name": "h7", "ipv6": "2001:db8::7"},
+                {"name": "h8", "ipv6": "2001:db8::8"},
+                {"name": "br1", "ipv6": "2001:db8::11" },
+                {"name": "br2", "ipv6": "2001:db8::12" },
+                {"name": "br3", "ipv6": "2001:db8::13" },
+                {"name": "br4", "ipv6": "2001:db8::14" },
+                {"name": "br5", "ipv6": "2001:db8::15" },
+                {"name": "br6", "ipv6": "2001:db8::16" },
+
+                {"name": "s1"},
+                {"name": "s2"},
+                {"name": "s3"},
+                {"name": "s4"},
+                {"name": "s5"},
+                {"name": "s6"}
+            ],
+            "links": [
+                {"link": "h1-s1", "bw": 80},
+                {"link": "h2-s1", "bw": 80},
+                {"link": "h3-s2", "bw": 80},
+                {"link": "h4-s2", "bw": 80},
+                {"link": "h5-s3", "bw": 80},
+                {"link": "h6-s3", "bw": 80},
+                {"link": "h7-s4", "bw": 80},
+                {"link": "h8-s4", "bw": 80},
+
+                {"link": "s1-s5", "bw": 20},
+                {"link": "s1-s6", "bw": 20},
+                {"link": "s2-s5", "bw": 20},
+                {"link": "s2-s6", "bw": 20},
+                {"link": "s3-s5", "bw": 20},
+                {"link": "s3-s6", "bw": 20},
+                {"link": "s4-s5", "bw": 20},
+                {"link": "s4-s6", "bw": 20},
+
+
+
+                {"link": "br1-s1", "bw":80},
+                {"link": "br2-s2", "bw":80},
+                {"link": "br3-s3", "bw":80},
+                {"link": "br4-s4", "bw":80},
+                {"link": "br5-s5", "bw":80},
+                {"link": "br6-s6", "bw":80}
+            ]
+        },
         "test2_topology": {
             "name": "Test Topology",
             "nodes": [
@@ -199,6 +253,166 @@
                 {"link": "s4-s7", "bw": 20},
                 {"link": "s4-s8", "bw": 20}
             ]
+        },
+        "test": {
+            "name": "test",
+            "nodes": [
+                {"name": "h1", "ipv6": "2001:db8::1"},
+                {"name": "h2", "ipv6": "2001:db8::2"},
+                {"name": "s1"},
+                {"name": "s2"},
+                {"name": "s3"}
+            ],
+            "links": [
+                {"link": "h1-s1", "bw": 50},
+                {"link": "h2-s2", "bw": 50},
+                {"link": "h2-s3", "bw": 50},
+                {"link": "s1-s3", "bw": 50},
+                {"link": "s2-s1", "bw": 50}
+            ]
+        },
+        "test_1": {
+            "name": "test_1",
+            "nodes": [
+                {"name": "h1", "ipv6": "2001:db8::1"},
+                {"name": "h2", "ipv6": "2001:db8::2"},
+                {"name": "s1"},
+                {"name": "s2"},
+                {"name": "s3"},
+                {"name": "s4"}
+            ],
+            "links": [
+                {"link": "h1-s1", "bw": 50},
+                {"link": "h2-s2", "bw": 50},
+                {"link": "h2-s4", "bw": 50},
+                {"link": "s1-s3", "bw": 50},
+                {"link": "s2-s1", "bw": 50},
+                {"link": "s3-s4", "bw": 50}
+            ]
+        },
+        "test_2": {
+            "name": "test_2",
+            "nodes": [
+                {"name": "h1", "ipv6": "2001:db8::1"},
+                {"name": "h2", "ipv6": "2001:db8::2"},
+                {"name": "s1"},
+                {"name": "s2"},
+                {"name": "s3"},
+                {"name": "s4"},
+                {"name": "s5"}
+            ],
+            "links": [
+                {"link": "h1-s1", "bw": 50},
+                {"link": "s1-s2", "bw": 50},
+                {"link": "s1-s3", "bw": 50},
+                {"link": "s2-s5", "bw": 50},
+                {"link": "s3-s4", "bw": 50},
+                {"link": "s4-s5", "bw": 50},
+                {"link": "s5-h2", "bw": 50}
+            ]
+        },
+        "test_3": {
+            "name": "test_3",
+            "nodes": [
+                {"name": "h1", "ipv6": "2001:db8::1"},
+                {"name": "h2", "ipv6": "2001:db8::2"},
+                {"name": "s1"},
+                {"name": "s2"},
+                {"name": "s3"},
+                {"name": "s4"}
+            ],
+            "links": [
+                {"link": "h1-s1", "bw": 50},
+                {"link": "s1-s2", "bw": 50},
+                {"link": "s1-s3", "bw": 50},
+                {"link": "s2-s4", "bw": 50},
+                {"link": "s3-s4", "bw": 50},
+                {"link": "s4-h2", "bw": 50}
+            ]
+        },
+
+        "test_4": {
+            "name": "test_4",
+            "nodes": [
+                {"name": "h1", "ipv6": "2001:db8::1"},
+                {"name": "h2", "ipv6": "2001:db8::2"},
+                {"name": "s1"},
+                {"name": "s2"},
+                {"name": "s3"},
+                {"name": "s4"},
+                {"name": "s5"}
+            ],
+            "links": [
+                {"link": "h1-s1", "bw": 50},
+                {"link": "s1-s3", "bw": 50},
+                {"link": "s2-s5", "bw": 50},
+                {"link": "s3-s4", "bw": 50},
+                {"link": "s4-s5", "bw": 50},
+                {"link": "s5-h2", "bw": 50}
+            ],
+            "phys_ports": [
+                {"switch":"s1", "iface":"enp1s0f0"},
+                {"switch":"s2", "iface":"enp1s0f1"}
+            ]
+        },
+            "test_small_1": {
+            "name": "test_small_1",
+            "nodes": [
+            {"name": "h1", "ipv6": "2001:db8::1" },
+            {"name": "h2", "ipv6": "2001:db8::2" },
+            {"name": "s1"},
+            {"name": "s2"}
+            ],
+            "links": [
+            {"link": "h1-s1", "bw": 20 },
+            {"link": "s2-h2", "bw": 5 }
+            ],
+            "phys_ports": [
+                {"switch":"s1", "iface":"enp129s0f0"},
+                {"switch":"s2", "iface":"enp129s0f1"}
+            ]
+        },
+           "test_small_2": {
+            "name": "test_small_2",
+            "nodes": [
+            {"name": "h1", "ipv6": "2001:db8::1" },
+            {"name": "h2", "ipv6": "2001:db8::2" },
+            {"name": "h3", "ipv6": "2001:db8::3" },
+            {"name": "s1"},
+            {"name": "s2"}
+            ],
+            "links": [
+            {"link": "h1-s1", "bw": 20 },
+            {"link": "s2-h2", "bw": 20 },
+            {"link": "s2-h3", "bw": 20 }
+            ],
+            "phys_ports": [
+                {"switch":"s1", "iface":"enp129s0f0"},
+                {"switch":"s2", "iface":"enp129s0f1"}
+            ]
+        },
+        "pause_test": {
+            "name": "pause_test",
+            "nodes": [
+            {"name": "h1", "ipv6": "2001:db8::1" },
+            {"name": "h3", "ipv6": "2001:db8::3" },
+            {"name": "h4", "ipv6": "2001:db8::4" },
+            {"name": "s1"},
+            {"name": "s2"},
+            {"name": "s5"},
+            {"name": "s6"}
+            ],
+            "links": [
+            {"link": "h1-s1", "bw": 50 },
+            {"link": "s1-s5", "bw": 30 },
+            {"link": "s1-s6", "bw": 30 },
+            {"link": "s5-s2", "bw": 30 },
+            {"link": "s6-s2", "bw": 30 },
+            {"link": "s2-h3", "bw": 50 },
+            {"link": "s2-h4", "bw": 50 }
+            ]
         }
-    }
-}
+        }
+    }    
+
+

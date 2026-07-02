@@ -4,6 +4,13 @@ import json
 from ryu_controller.tools.utils import tuple_key_to_str
 from ryu_controller.tools.commodity_parser import commodity_parser as cm_parser
 from ryu_controller.PyQt_GUI.gui_tools import get_bandwidth, get_commodity, run_algorithm
+import os
+
+
+# EVAL_MODE = "mine"
+# EVAL_MODE = "ecmp"
+EVAL_MODE = "edst"
+
 
 class RestAPIClient:
     def __init__(self, url):
@@ -24,6 +31,31 @@ class RestAPIClient:
         self.multi_group_worker = None
         self.send_pkt_worker = None
 
+    def fetch_reroute_result(self, result_text):
+        try:
+            r = requests.get(f"{self.url}/reroute_result", timeout=2)
+            if r.status_code != 200:
+                return
+
+            data = r.json()
+            if not data:
+                return
+
+            status = data.get("status", "idle")
+            if status == "idle":
+                return
+
+            text = json.dumps(data, indent=4, ensure_ascii=False)
+
+            # 內容沒變就不要重設 QTextEdit
+            if result_text.toPlainText() == text:
+                return
+
+            result_text.setPlainText(text)
+
+        except Exception as e:
+            print(f"fetch_reroute_result error: {e}")
+    
     def run_algorithm_process(self, result_text):
         if self.latest_links is None or self.latest_nodes is None:
             result_text.setPlainText("❌ 错误: 还未获取到数据，等待自动 fetch 完成")
@@ -296,24 +328,68 @@ class AlgorithmWorker(QThread):
     finished = pyqtSignal(list, dict)
     error = pyqtSignal(str)
 
-    def __init__(self, nodes, links_bw, counter=1):
+    def __init__(self, nodes, links_bw, counter=1, safety_ratio=0.8):
         super().__init__()
         self.nodes = nodes
-        self.links = {
-            link: float(bw) if bw not in [None, "None"] else 0.0
-            for link, bw in links_bw.items()
-        }
+        self.safety_ratio = safety_ratio
+        DEBUG_DIR = "simulation_result/debug"
+        os.makedirs(DEBUG_DIR, exist_ok=True)
+        link_capacity_PATH = os.path.join(DEBUG_DIR, "link_capacity.txt")
+        self.links = {}
+
+        for link, bw in links_bw.items():
+            if bw in [None, "None"]:
+                self.links[link] = 0.0
+                continue
+
+            capacity = float(bw)
+
+            # link 格式預期是 "u-v"
+            u, v = link.rsplit("-", 1)
+
+            # 只有 switch-switch link 以及EVAL_MODE == "mine"才乘上安全係數
+            if EVAL_MODE == "mine" and (not u.startswith("h")) and (not v.startswith("h")):
+                capacity *= self.safety_ratio
+
+            self.links[link] = capacity
+        # self.links = {
+        #     link: float(bw) * self.safety_ratio if bw not in [None, "None"] else 0.0
+        #     for link, bw in links_bw.items()
+        # }
+        with open(link_capacity_PATH, "a", encoding="utf-8") as f:
+            f.write(f"{self.links}\n")
+
         self.cnt = counter
 
+    # def run(self):
+    #     try:
+    #         print("🚀 Running algorithm in background thread...")
+    #         # capacities = get_bandwidth(self.links)
+    #         print(f"algorithm start links: {self.links}")
+    #         input_commodities = get_commodity(self.nodes, 4, start=self.cnt)
+    #         result = run_algorithm(self.nodes, self.links, input_commodities)
+    #         print(f"Algorithm result:{result}")
+    #         self.finished.emit(input_commodities, result)
+    #     except Exception as e:
+    #         self.error.emit(str(e))
     def run(self):
         try:
             print("🚀 Running algorithm in background thread...")
-            # capacities = get_bandwidth(self.links)
             print(f"algorithm start links: {self.links}")
-            input_commodities = get_commodity(self.nodes, 4, start=self.cnt)
-            result = run_algorithm(self.nodes, self.links, input_commodities)
+
+            base_commodities = get_commodity(self.nodes, 4, start=self.cnt)
+
+            actual_commodities, result = run_algorithm(
+                self.nodes,
+                self.links,
+                base_commodities
+            )
+
+            print(f"Algorithm commodities:{actual_commodities}")
             print(f"Algorithm result:{result}")
-            self.finished.emit(input_commodities, result)
+
+            self.finished.emit(actual_commodities, result)
+
         except Exception as e:
             self.error.emit(str(e))
 

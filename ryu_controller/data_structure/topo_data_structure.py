@@ -46,8 +46,130 @@ class Topology():
         
         self.host_counter = 0
 
+
+        self.link_state = {}
+        self.port_to_link = {}
+
         logger.info("Topology reset complete.")
 
+
+
+    def set_link_runtime_state(self, u, v, bw, upper=0.8, lower=0.4):
+    
+        DEBUG_DIR = "simulation_result/debug"
+        os.makedirs(DEBUG_DIR, exist_ok=True)
+        link_runtime_state_PATH = os.path.join(DEBUG_DIR, "link_runtime_state.txt")
+        
+        u, v = self.turn_to_key(u), self.turn_to_key(v)
+
+        if bw == "None" or bw is None:
+            bw_num = None
+        else:
+            bw_num = float(bw)
+        
+        penalty_level = 0
+        # usable = bw_num * upper if bw_num is not None else None
+        # lower_cap = bw_num * lower if bw_num is not None else None
+        if penalty_level == 0:
+            slack = int(round(bw_num * (1 - upper))) if bw_num is not None else None
+        else:
+            slack == 0
+        # slack = int(round(bw_num * (1 - upper))) if bw_num is not None else None
+        
+       
+
+        self.link_state[(u, v)] = {
+            "raw_capacity": bw_num,   
+            "upper_ratio": upper,  #初始只允許用幾成,set as 0.8
+            # "lower_ratio": lower,  #最壞情況最多降到幾成,假設一直reroute之後，所能允許的最低capacity, set as 0.4
+
+        
+            "safe_capacity": bw_num * upper - penalty_level if bw_num is not None else None, #這次可以用的capacity
+            "borrowed_load": 0.0,   #reweight 後額外承接的流量
+            "slack_capacity": slack, #能用來支援別人的capacity, 一般情況設定為bw_num * (1 - upper)，但是當penalty_level>0的時候，設為0
+
+
+            "last_pause_ts": 0,
+            "last_rebalance_ts": 0,
+
+            "penalty_level": penalty_level, #用來統計第幾次reroute，越高則這次能用的capacity越低
+            "reroute_needed": False, 
+
+            "status": "normal"   #目前狀態摘要（normal/warn/hot/critical）
+        }
+
+        with open(link_runtime_state_PATH, "a", encoding="utf-8") as f:
+            f.write(f"link {(u, v)}: {self.link_state[(u, v)]}\n")
+
+    def update_link_runtime_capacity(self, u, v, bw):
+        u, v = self.turn_to_key(u), self.turn_to_key(v)
+
+        st = self.link_state.get((u, v))
+        if st is None:
+            return
+
+        if bw == "None" or bw is None:
+            bw_num = None
+        else:
+            bw_num = float(bw)
+
+        st["raw_capacity"] = bw_num
+
+        upper = st.get("upper_ratio", 0.8)
+        lower = st.get("lower_ratio", 0.4)
+
+        # st["usable_capacity"] = bw_num * upper if bw_num is not None else None
+        # st["min_effective_capacity"] = bw_num * lower if bw_num is not None else None
+        # st["slack_capacity"] = bw_num * (1 - upper) if bw_num is not None else None
+
+        # effective_capacity 要不要一起更新，看你需求
+        # 如果你想保留 runtime penalty，就不要直接覆蓋掉
+        # if st.get("effective_capacity") is None:
+        #     st["effective_capacity"] = st["usable_capacity"]
+        # else:
+        #     # 保守作法：如果原本 effective_capacity 比新的 usable_capacity 還大，才壓回來
+        #     st["effective_capacity"] = min(st["effective_capacity"], st["usable_capacity"])
+
+    # def set_link_runtime_state(self, u, v, bw, upper=0.8, lower=0.4):
+        
+    #     DEBUG_DIR = "simulation_result/debug"
+    #     os.makedirs(DEBUG_DIR, exist_ok=True)
+    #     link_runtime_state_PATH = os.path.join(DEBUG_DIR, "link_runtime_state.txt")
+        
+    #     u, v = self.turn_to_key(u), self.turn_to_key(v)
+
+    #     if bw == "None" or bw is None:
+    #         bw_num = None
+    #     else:
+    #         bw_num = float(bw)
+
+    #     self.link_state[(u, v)] = {
+    #         "raw_capacity": bw_num,
+    #         "upper_ratio": upper,
+    #         "lower_ratio": lower,
+    #         "usable_capacity": bw_num * upper if bw_num is not None else None,
+    #         "effective_capacity": bw_num * upper if bw_num is not None else None,
+    #         "assigned_load": 0.0,   # 初始配置時，已經排進來的流量
+    #         "borrowed_load": 0.0,   # runtime reweight 後，額外替別人分擔的流量
+    #         "slack_capacity": (bw_num * (1 - upper)) if bw_num is not None else None,
+    #         "pause_count": 0,
+    #         "last_pause_ts": 0,
+    #         "status": "normal"
+    #     }
+    #     with open(link_runtime_state_PATH, "a", encoding="utf-8") as f:
+    #         f.write(f"link: {self.link_state[(u, v)]}\n")
+
+
+    def get_link_runtime_state(self, u, v):
+        return self.link_state.get((self.turn_to_key(u), self.turn_to_key(v)))
+
+    def set_port_to_link(self, sw_id, port_no, u, v):
+        self.port_to_link[(self.turn_to_key(sw_id), port_no)] = (self.turn_to_key(u), self.turn_to_key(v))
+
+    def get_link_by_port(self, sw_id, port_no):
+        return self.port_to_link.get((self.turn_to_key(sw_id), port_no))
+
+    
     def set_link(self, u, v, port_u, port_v):
         u, v = self.turn_to_key(u), self.turn_to_key(v)
         if (u, v) in self.links:

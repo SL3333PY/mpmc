@@ -24,7 +24,8 @@ def create_incremental_result_dir(base_name="result"):
 
 def raw_data_analysis(tmp_dir, file_name="iperf_multicast_per_second.csv"):
     records = []
-    filename_pattern = re.compile(r"iperf_(ff38__\d+)_([a-z]+\d+)_\d+\.log")
+    # filename_pattern = re.compile(r"iperf_(ff38__\d+)_([a-z]+\d+)_\d+\.log")
+    filename_pattern = re.compile(r"iperf_(ff38__\d+)_([a-z]+\d+)_(\d+)(?:_(\d{8}_\d{6}))?\.log")
     line_pattern_m = re.compile(
         r"\[\s*\d+\]\s+"                              # [  1]
         r"(\d+\.\d+)-(\d+\.\d+)\s+sec\s+"             # 0.0000-1.0000 sec
@@ -45,7 +46,8 @@ def raw_data_analysis(tmp_dir, file_name="iperf_multicast_per_second.csv"):
         print(match)
         if not match:
             continue
-        group_ip, host = match.groups()
+        # group_ip, host = match.groups()
+        group_ip, host, port, ts = match.groups()
         with open(os.path.join(raw_data_dir, filename), "r") as f:
             for line in f:
                 m = line_pattern_m.search(line)
